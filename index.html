@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GARDEN CONTROL</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <style>
+        /* Tipografía solicitada y prevención de brillos táctiles nativos */
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            background-color: #e5e7eb; 
+        }
+
+        /* Contenedor móvil */
+        #app-container {
+            width: 100%;
+            max-width: 414px; 
+            height: 100dvh;
+            margin: 0 auto;
+            background-color: #f7fee7;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        /* Ocultar barras de desplazamiento */
+        ::-webkit-scrollbar { display: none; }
+
+        /* Pantallas */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding-bottom: 120px; 
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            display: none;
+            opacity: 0;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: block;
+            opacity: 1;
+            z-index: 20;
+        }
+
+        /* --- Estilos Pantalla 0 (Login) --- */
+        .bg-login {
+            background: linear-gradient(135deg, #fef08a 0%, #d9f99d 100%);
+            position: relative;
+        }
+        .bg-login::before {
+            content: '';
+            position: absolute;
+            top: -10%; left: -20%;
+            width: 100%; height: 50%;
+            background: #d9f99d;
+            border-radius: 50%;
+            filter: blur(40px);
+            opacity: 0.8;
+        }
+        .input-line {
+            border: none;
+            border-bottom: 3px solid #60a5fa;
+            background: transparent;
+            outline: none;
+            border-radius: 0;
+        }
+
+        /* --- Estilos Pantalla 1 (Bluetooth) --- */
+        .bg-green-app { background-color: #92d050; }
+        .radar-scan {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(255, 87, 34, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 87, 34, 0); }
+        }
+
+        /* --- Estilos Pantalla 2 (Control) --- */
+        .lcd-panel {
+            background: #2d3748;
+            border: 4px solid #1a202c;
+            box-shadow: inset 0 4px 6px rgba(0,0,0,0.5);
+            border-radius: 8px;
+        }
+        
+        /* Sliders táctiles */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 32px; 
+            width: 32px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2px solid #94a3b8;
+            cursor: pointer;
+            margin-top: -12px; 
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            border-radius: 4px;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
+        }
+        #temp-set::-webkit-slider-runnable-track { background: #f87171; } 
+        #hum-set::-webkit-slider-runnable-track { background: #fb923c; } 
+
+        /* Botones 3D Hardware Puros (Sin bloqueos) */
+        .hw-btn-base {
+            background: linear-gradient(145deg, #1f2937, #111827);
+            border-radius: 12px;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.4), inset 0 2px 5px rgba(255,255,255,0.1);
+            position: relative;
+            transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            border: none;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        .hw-btn-base:active {
+            transform: scale(0.92);
+        }
+        .hw-screw {
+            width: 8px; height: 8px;
+            background: #0f172a;
+            border-radius: 50%;
+            position: absolute;
+            box-shadow: inset 1px 1px 2px rgba(0,0,0,0.8), 1px 1px 1px rgba(255,255,255,0.1);
+        }
+        .hw-btn-inner {
+            width: 70%; height: 70%;
+            border-radius: 50%;
+            box-shadow: inset 0 5px 10px rgba(255,255,255,0.3), inset 0 -5px 10px rgba(0,0,0,0.4), 0 5px 10px rgba(0,0,0,0.5);
+            transition: all 0.2s ease-in-out;
+        }
+        .hw-btn-base:active .hw-btn-inner {
+            box-shadow: inset 0 8px 15px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.5);
+        }
+        .hw-btn-inner.active-state {
+            transform: scale(0.95);
+            box-shadow: inset 0 8px 15px rgba(0,0,0,0.6), 0 0 20px currentColor;
+        }
+        .btn-red { background: linear-gradient(145deg, #ef4444, #b91c1c); color: #ef4444; }
+        .btn-blue { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #3b82f6; }
+
+        /* --- Estilos Nav Inferior --- */
+        #bottom-nav {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%;
+            background: white;
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.05);
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            z-index: 50;
+        }
+        .nav-item {
+            color: #9ca3af;
+            transition: color 0.3s;
+        }
+        .nav-item.active {
+            color: #65a30d;
+        }
+
+    </style>
+</head>
+<!-- El ontouchstart en el body asegura que los celulares detecten el click inmediatamente -->
+<body class="flex items-center justify-center" ontouchstart="">
+
+    <div id="app-container">
+
+        <!-- PANTALLA 0: LOGIN / REGISTRO -->
+        <div id="screen-login" class="screen active bg-login flex flex-col items-center justify-center px-8">
+            <svg width="180" height="180" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" class="mb-6">
+                <path d="M100 50 C 130 50, 160 70, 160 110 C 160 150, 130 180, 100 180 C 70 180, 40 150, 40 110 C 40 70, 70 50, 100 50 Z" stroke="#15803d" stroke-width="6" fill="transparent"/>
+                <path d="M100 50 C 90 20, 60 30, 60 30 C 60 30, 80 50, 100 50 Z" fill="#65a30d" stroke="#15803d" stroke-width="4"/>
+                <path d="M100 50 C 110 20, 140 30, 140 30 C 140 30, 120 50, 100 50 Z" fill="#65a30d" stroke="#15803d" stroke-width="4"/>
+                <path d="M100 70 V 100" stroke="#15803d" stroke-width="6" stroke-linecap="round"/>
+                <circle cx="70" cy="100" r="15" stroke="#15803d" stroke-width="6" fill="transparent"/>
+                <circle cx="160" cy="140" r="15" stroke="#15803d" stroke-width="6" fill="#d9f99d"/>
+                <circle cx="160" cy="140" r="5" fill="#15803d"/>
+                <path d="M160 125 C 160 100, 140 80, 110 80" stroke="#15803d" stroke-width="6" fill="transparent" stroke-linecap="round"/>
+            </svg>
+            
+            <h1 class="text-4xl font-bold text-green-800 text-center mb-8 leading-tight">
+                GARDEN<br>CONTROL
+            </h1>
+
+            <div class="w-full space-y-6">
+                <input type="text" id="username" placeholder="Usuario" class="w-full p-2 text-lg font-bold text-gray-700 input-line placeholder-blue-600">
+                <input type="password" id="password" placeholder="Contraseña" class="w-full p-2 text-lg font-bold text-gray-700 input-line placeholder-blue-600">
+            </div>
+
+            <div class="w-full mt-12 space-y-4">
+                <button type="button" id="btn-login" onclick="login()" class="w-full bg-white text-black font-bold py-4 rounded-3xl shadow-md text-lg active:bg-gray-300 active:scale-95 transition-all duration-200 hidden cursor-pointer">
+                    ingresar
+                </button>
+                <button type="button" id="btn-register" onclick="register()" class="w-full bg-white text-black font-bold py-4 rounded-3xl shadow-md text-lg active:bg-gray-300 active:scale-95 transition-all duration-200 cursor-pointer">
+                    crear usuario
+                </button>
+            </div>
+            <p id="login-error" class="text-red-500 font-bold mt-4 text-center hidden"></p>
+        </div>
+
+        <!-- PANTALLA 1: BLUETOOTH -->
+        <div id="screen-bluetooth" class="screen bg-green-app flex flex-col items-center pt-8 px-6">
+            <h2 class="text-3xl font-bold text-green-900 mb-6 w-full text-center tracking-wide">CONEXIÓN</h2>
+            
+            <div class="w-full flex justify-center mb-8">
+                <div class="relative w-48 h-48 flex items-center justify-center">
+                    <div class="absolute inset-0 bg-blue-500 rounded-full opacity-20 radar-scan"></div>
+                    <div class="absolute inset-4 bg-blue-600 rounded-full opacity-40 radar-scan" style="animation-delay: 0.5s"></div>
+                    <div class="absolute inset-8 bg-blue-700 rounded-full shadow-lg flex items-center justify-center z-10">
+                        <i class="ph-fill ph-bluetooth text-white text-6xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" onclick="scanBluetooth()" class="w-full bg-white text-blue-700 font-bold py-4 px-5 rounded-2xl shadow-lg border-b-4 border-blue-200 active:border-b-0 active:translate-y-1 active:scale-95 transition-all duration-150 flex items-center justify-center gap-2 mb-6 cursor-pointer">
+                <i class="ph-bold ph-radar text-2xl"></i>
+                ESCANEAR DISPOSITIVOS
+            </button>
+
+            <div class="w-full bg-white/40 backdrop-blur-md rounded-3xl p-4 shadow-inner flex-grow mb-4 flex flex-col">
+                <p id="bt-status" class="text-gray-700 font-bold text-center mb-4">Presiona Escanear para buscar...</p>
+                
+                <div id="bt-device-list" class="w-full flex flex-col gap-3 overflow-y-auto max-h-48 pb-2">
+                    <!-- Los dispositivos aparecerán aquí -->
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA 2: CONTROL (DASHBOARD) -->
+        <div id="screen-control" class="screen bg-green-app pt-8 px-6">
+            <div class="flex justify-center mb-4">
+                <svg width="60" height="60" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M100 50 C 130 50, 160 70, 160 110 C 160 150, 130 180, 100 180 C 70 180, 40 150, 40 110 C 40 70, 70 50, 100 50 Z" stroke="#15803d" stroke-width="10" fill="transparent"/>
+                    <path d="M100 50 C 90 20, 60 30, 60 30 C 60 30, 80 50, 100 50 Z" fill="#65a30d" stroke="#15803d" stroke-width="8"/>
+                    <path d="M100 50 C 110 20, 140 30, 140 30 C 140 30, 120 50, 100 50 Z" fill="#65a30d" stroke="#15803d" stroke-width="8"/>
+                </svg>
+            </div>
+
+            <!-- Panel LCD -->
+            <div class="lcd-panel w-full p-6 relative flex flex-col gap-6">
+                <!-- Fila Temperatura -->
+                <div class="flex items-center justify-between border-b-2 border-gray-600 pb-4">
+                    <i class="ph-fill ph-thermometer text-red-500 text-6xl drop-shadow-md"></i>
+                    <div class="flex items-start">
+                        <span id="current-temp" class="text-red-500 text-7xl font-bold tracking-widest drop-shadow-[0_0_8px_rgba(239,68,68,0.8)]">0</span>
+                        <span class="text-red-500 text-3xl font-bold mt-2 ml-1">°C</span>
+                    </div>
+                </div>
+                <!-- Fila Humedad -->
+                <div class="flex items-center justify-between pt-2">
+                    <i class="ph-fill ph-drop text-blue-500 text-6xl drop-shadow-md"></i>
+                    <div class="flex items-start">
+                        <span id="current-hum" class="text-blue-500 text-7xl font-bold tracking-widest drop-shadow-[0_0_8px_rgba(59,130,246,0.8)]">0</span>
+                        <span class="text-blue-500 text-4xl font-bold mt-2 ml-1">%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sliders -->
+            <div class="mt-8 flex justify-between gap-4">
+                <div class="w-1/2 flex flex-col items-center">
+                    <label class="font-bold text-xl mb-2 text-gray-900 drop-shadow-sm">TEMP SET</label>
+                    <input type="range" id="temp-set" min="10" max="100" value="70" class="w-full" oninput="document.getElementById('temp-set-val').innerText = this.value + '°C'" onchange="updateSettings()">
+                    <span id="temp-set-val" class="text-sm font-bold mt-2 text-gray-800">70°C</span>
+                </div>
+                <div class="w-1/2 flex flex-col items-center">
+                    <label class="font-bold text-xl mb-2 text-gray-900 drop-shadow-sm">HUM SET</label>
+                    <input type="range" id="hum-set" min="10" max="100" value="60" class="w-full" oninput="document.getElementById('hum-set-val').innerText = this.value + '%'" onchange="updateSettings()">
+                    <span id="hum-set-val" class="text-sm font-bold mt-2 text-gray-800">60%</span>
+                </div>
+            </div>
+
+            <!-- Botones Hardware puros y sin bloqueos -->
+            <div class="mt-10 flex justify-between gap-6 px-2">
+                <!-- Botón Bomba -->
+                <div class="flex flex-col items-center w-1/2">
+                    <h3 class="font-bold text-2xl mb-4">BOMBA</h3>
+                    <button type="button" class="hw-btn-base w-28 h-28 flex items-center justify-center cursor-pointer select-none" onclick="togglePump()">
+                        <div class="hw-screw top-2 left-2"></div>
+                        <div class="hw-screw top-2 right-2"></div>
+                        <div class="hw-screw bottom-2 left-2"></div>
+                        <div class="hw-screw bottom-2 right-2"></div>
+                        <div id="btn-pump-inner" class="hw-btn-inner btn-red"></div>
+                    </button>
+                    <p id="pump-status" class="mt-3 font-bold text-gray-800 transition-colors duration-300">APAGADA</p>
+                </div>
+                <!-- Botón Ventilador -->
+                <div class="flex flex-col items-center w-1/2">
+                    <h3 class="font-bold text-2xl mb-4">VENTILADOR</h3>
+                    <button type="button" class="hw-btn-base w-28 h-28 flex items-center justify-center cursor-pointer select-none" onclick="toggleFan()">
+                        <div class="hw-screw top-2 left-2"></div>
+                        <div class="hw-screw top-2 right-2"></div>
+                        <div class="hw-screw bottom-2 left-2"></div>
+                        <div class="hw-screw bottom-2 right-2"></div>
+                        <div id="btn-fan-inner" class="hw-btn-inner btn-blue"></div>
+                    </button>
+                    <p id="fan-status" class="mt-3 font-bold text-gray-800 transition-colors duration-300">APAGADO</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA 3: ESTADÍSTICAS -->
+        <div id="screen-stats" class="screen bg-green-app pt-8 px-6">
+            
+            <div class="mb-8">
+                <h2 class="text-2xl font-bold text-blue-900 text-center mb-4 uppercase tracking-wide">Estadísticas<br>Humedad</h2>
+                <div class="bg-white/30 rounded-2xl p-4 flex flex-col items-center relative">
+                    <div class="flex justify-between w-full mb-4 px-4 items-center">
+                        <i class="ph-fill ph-drop text-blue-500 text-7xl"></i>
+                        <div class="bg-blue-900 rounded-full w-16 h-16 flex items-center justify-center text-white text-3xl font-bold">%</div>
+                        <i class="ph ph-gauge text-blue-800 text-6xl"></i>
+                    </div>
+                    <div class="flex items-end justify-center gap-2 h-32 w-full border-b-4 border-blue-900 pb-1">
+                        <div class="w-8 bg-orange-400 h-8 rounded-t"></div>
+                        <div class="w-8 bg-orange-400 h-16 rounded-t"></div>
+                        <div class="w-8 bg-orange-400 h-24 rounded-t"></div>
+                        <div class="w-8 bg-orange-400 h-32 rounded-t"></div>
+                        <div class="w-8 bg-orange-400 h-20 rounded-t"></div>
+                    </div>
+                    <i class="ph-fill ph-cloud text-blue-500 text-5xl absolute bottom-2 right-4"></i>
+                </div>
+            </div>
+
+            <div>
+                <h2 class="text-2xl font-bold text-blue-900 text-center mb-4 uppercase tracking-wide">Estadísticas<br>Temperatura</h2>
+                <div class="bg-white/30 rounded-2xl p-4 flex flex-col items-center">
+                    <div class="flex justify-between w-full mb-4 px-4 items-center">
+                        <div class="relative">
+                            <i class="ph-fill ph-thermometer text-red-500 text-7xl"></i>
+                            <div class="absolute top-2 -left-2 space-y-1">
+                                <div class="w-2 h-1 bg-gray-700"></div><div class="w-2 h-1 bg-gray-700"></div><div class="w-2 h-1 bg-gray-700"></div>
+                            </div>
+                        </div>
+                        <i class="ph-fill ph-sun text-yellow-500 text-7xl"></i>
+                    </div>
+                    <div class="relative flex items-end justify-center gap-3 h-32 w-full border-b-4 border-blue-900 pb-1">
+                        <div class="w-6 bg-blue-500 h-10 border-2 border-blue-900"></div>
+                        <div class="w-6 bg-blue-500 h-16 border-2 border-blue-900"></div>
+                        <div class="w-6 bg-blue-500 h-20 border-2 border-blue-900"></div>
+                        <div class="w-6 bg-blue-500 h-28 border-2 border-blue-900"></div>
+                        <div class="w-6 bg-blue-500 h-14 border-2 border-blue-900"></div>
+                        
+                        <svg class="absolute top-0 left-0 w-full h-full" preserveAspectRatio="none">
+                            <polyline points="40,90 90,60 140,50 190,20 240,70" fill="none" stroke="#1e3a8a" stroke-width="3"/>
+                            <circle cx="40" cy="90" r="4" fill="#1e3a8a"/>
+                            <circle cx="90" cy="60" r="4" fill="#1e3a8a"/>
+                            <circle cx="140" cy="50" r="4" fill="#1e3a8a"/>
+                            <circle cx="190" cy="20" r="4" fill="#1e3a8a"/>
+                            <circle cx="240" cy="70" r="4" fill="#1e3a8a"/>
+                        </svg>
+
+                        <div class="absolute bottom-4 right-2 w-16 h-16 rounded-full border-4 border-blue-900 bg-yellow-400 overflow-hidden">
+                            <div class="w-8 h-8 bg-orange-500 absolute top-0 right-0"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA 4: PERFIL / AJUSTES -->
+        <div id="screen-profile" class="screen bg-green-app flex flex-col items-center pt-8 px-6">
+            <h2 class="text-3xl font-bold text-green-900 mb-6 w-full text-center tracking-wide">MI PERFIL</h2>
+            
+            <div class="bg-white/40 backdrop-blur-md rounded-3xl p-6 w-full flex flex-col items-center shadow-lg mb-8 border border-white/50">
+                <div class="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center border-4 border-white shadow-md mb-4 relative">
+                    <i class="ph-fill ph-user text-5xl text-green-700"></i>
+                    <div class="absolute -bottom-2 -right-2 bg-white rounded-full p-1.5 shadow">
+                        <i class="ph-fill ph-leaf text-green-500 text-xl"></i>
+                    </div>
+                </div>
+                <h3 class="text-2xl font-bold text-gray-800 uppercase" id="profile-username">USUARIO</h3>
+                <p class="text-sm font-bold text-green-800 mt-1 bg-green-200/60 px-3 py-1 rounded-full">Jardinero Experto</p>
+            </div>
+
+            <div class="w-full space-y-5">
+                <button type="button" onclick="changePassword()" class="w-full bg-white text-gray-800 font-bold py-4 px-5 rounded-2xl shadow-md flex items-center justify-between active:scale-95 transition-all duration-150 border-b-4 border-gray-200 active:border-b-0 active:translate-y-1 cursor-pointer">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-blue-100 p-2.5 rounded-full text-blue-600 shadow-inner">
+                            <i class="ph-fill ph-key text-2xl"></i>
+                        </div>
+                        <span class="text-lg text-left leading-tight">Cambiar<br>Credenciales</span>
+                    </div>
+                    <i class="ph-bold ph-caret-right text-gray-400 text-xl"></i>
+                </button>
+
+                <button type="button" onclick="logout()" class="w-full bg-red-500 text-white font-bold py-4 px-5 rounded-2xl shadow-md flex items-center justify-between active:scale-95 transition-all duration-150 border-b-4 border-red-700 active:border-b-0 active:translate-y-1 cursor-pointer">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-red-600 p-2.5 rounded-full text-white shadow-inner">
+                            <i class="ph-fill ph-sign-out text-2xl"></i>
+                        </div>
+                        <span class="text-lg text-left leading-tight">Cerrar<br>Sesión</span>
+                    </div>
+                    <i class="ph-bold ph-caret-right text-red-300 text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGACIÓN INFERIOR -->
+        <nav id="bottom-nav" class="hidden flex justify-around items-center py-4 px-2">
+            <button type="button" onclick="navTo('bluetooth')" class="nav-item flex flex-col items-center gap-1 active active:scale-90 transition-transform duration-150 cursor-pointer" id="nav-bluetooth">
+                <i class="ph-fill ph-bluetooth text-3xl"></i>
+                <span class="text-xs font-bold">Conectar</span>
+            </button>
+            <button type="button" onclick="navTo('control')" class="nav-item flex flex-col items-center gap-1 active:scale-90 transition-transform duration-150 cursor-pointer" id="nav-control">
+                <i class="ph-fill ph-sliders-horizontal text-3xl"></i>
+                <span class="text-xs font-bold">Control</span>
+            </button>
+            <button type="button" onclick="navTo('stats')" class="nav-item flex flex-col items-center gap-1 active:scale-90 transition-transform duration-150 cursor-pointer" id="nav-stats">
+                <i class="ph-fill ph-chart-bar text-3xl"></i>
+                <span class="text-xs font-bold">Datos</span>
+            </button>
+            <button type="button" onclick="navTo('profile')" class="nav-item flex flex-col items-center gap-1 active:scale-90 transition-transform duration-150 cursor-pointer" id="nav-profile">
+                <i class="ph-fill ph-user-gear text-3xl"></i>
+                <span class="text-xs font-bold">Perfil</span>
+            </button>
+        </nav>
+
+        <!-- Custom Alert Modal (Garantiza funcionar en celulares) -->
+        <div id="custom-alert" class="absolute inset-0 bg-black/60 z-[100] flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+            <div id="custom-alert-box" class="bg-white p-6 rounded-3xl shadow-2xl w-[85%] text-center transform scale-95 transition-transform duration-300 border-4 border-green-500">
+                <div class="bg-green-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="ph-fill ph-info text-3xl text-green-600"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-gray-800 mb-2" id="custom-alert-title">Aviso</h3>
+                <p class="text-gray-600 font-semibold mb-6 text-lg" id="custom-alert-msg">Mensaje</p>
+                <button type="button" onclick="closeAlert()" class="w-full bg-green-500 text-white font-bold py-3 px-6 rounded-xl shadow-md hover:bg-green-600 active:scale-95 transition-all text-lg cursor-pointer">ENTENDIDO</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- SCRIPTS LÓGICA DE LA APP -->
+    <script>
+        // Variables Globales
+        let isPumpOn = false;
+        let isFanOn = false;
+        let isConnected = false;
+        let simulatedDataInterval;
+
+        // Función para dar Feedback Táctil (Vibración)
+        function vibrate() {
+            if (navigator.vibrate) {
+                navigator.vibrate(50); // Vibra 50 milisegundos
+            }
+        }
+
+        // --- INICIALIZACIÓN Y LOGIN ---
+        document.addEventListener('DOMContentLoaded', () => {
+            checkUserStatus();
+        });
+
+        function checkUserStatus() {
+            const user = localStorage.getItem('gardenUser');
+            if (user) {
+                document.getElementById('btn-register').classList.add('hidden');
+                document.getElementById('btn-login').classList.remove('hidden');
+                document.getElementById('username').value = JSON.parse(user).username;
+                document.getElementById('password').value = ''; 
+            } else {
+                document.getElementById('btn-register').classList.remove('hidden');
+                document.getElementById('btn-login').classList.add('hidden');
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+            }
+        }
+
+        function register() {
+            vibrate();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if(u.length < 3 || p.length < 3) {
+                showError("Usuario y contraseña mínimo 3 caracteres");
+                return;
+            }
+            const userData = { username: u, password: p };
+            localStorage.setItem('gardenUser', JSON.stringify(userData));
+            
+            if(!localStorage.getItem('gardenSettings')) {
+                localStorage.setItem('gardenSettings', JSON.stringify({temp: 70, hum: 60}));
+            }
+            
+            loginSuccess();
+        }
+
+        function login() {
+            vibrate();
+            const userStr = localStorage.getItem('gardenUser');
+            if(!userStr) return;
+            const savedUser = JSON.parse(userStr);
+            const p = document.getElementById('password').value;
+            
+            if(p === savedUser.password) {
+                loginSuccess();
+            } else {
+                showError("Contraseña incorrecta");
+            }
+        }
+
+        function loginSuccess() {
+            document.getElementById('login-error').classList.add('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+            loadSettings();
+            
+            const userStr = localStorage.getItem('gardenUser');
+            if (userStr) {
+                document.getElementById('profile-username').innerText = JSON.parse(userStr).username;
+            }
+
+            navTo('bluetooth');
+        }
+
+        function logout() {
+            vibrate();
+            document.getElementById('bottom-nav').classList.add('hidden');
+            navTo('login');
+            checkUserStatus(); 
+            stopSimulatedData();
+            document.getElementById('current-temp').innerText = "0";
+            document.getElementById('current-hum').innerText = "0";
+        }
+
+        function changePassword() {
+            vibrate();
+            localStorage.removeItem('gardenUser');
+            logout();
+            showAlert("Atención", "Se ha cerrado la sesión.\nPor favor, crea un nuevo usuario y contraseña.");
+        }
+
+        function showError(msg) {
+            const err = document.getElementById('login-error');
+            err.innerText = msg;
+            err.classList.remove('hidden');
+        }
+
+        // --- NAVEGACIÓN ---
+        function navTo(screenId) {
+            vibrate();
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            document.getElementById('screen-' + screenId).classList.add('active');
+            
+            const navBtn = document.getElementById('nav-' + screenId);
+            if(navBtn) navBtn.classList.add('active');
+        }
+
+        // --- LÓGICA BLUETOOTH Y CONTROL ---
+        let bluetoothDevice;
+        let bluetoothServer;
+
+        async function scanBluetooth() {
+            vibrate();
+            const status = document.getElementById('bt-status');
+            const list = document.getElementById('bt-device-list');
+            
+            // 1. Verificar si el navegador soporta Bluetooth Web
+            if (!navigator.bluetooth) {
+                showAlert("Bluetooth No Soportado", "Tu navegador o celular no soporta Bluetooth Web.\n\nDebes usar Google Chrome en un dispositivo Android.");
+                return;
+            }
+            
+            status.innerText = "Buscando... (Revisa la ventana emergente de tu celular)";
+            status.classList.add('animate-pulse');
+            list.innerHTML = ''; 
+            
+            try {
+                console.log("Solicitando dispositivo Bluetooth al navegador...");
+                
+                // 2. LLAMADA REAL A LA ANTENA BLUETOOTH DEL CELULAR
+                // Esto abrirá el menú nativo de Android mostrando las Microbit cercanas
+                bluetoothDevice = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    // NOTA PARA LA MICROBIT: Si usas el servicio UART de Microbit, quita las // de abajo y pon el código UUID correcto.
+                    // optionalServices: ['6e400001-b5a3-f393-e0a9-e50e24dcca9e'] 
+                });
+                
+                console.log('Dispositivo encontrado:', bluetoothDevice.name);
+                status.innerText = "Conectando a " + bluetoothDevice.name + "...";
+                
+                // 3. CONEXIÓN REAL AL SERVIDOR GATT DE LA MICROBIT
+                bluetoothServer = await bluetoothDevice.gatt.connect();
+
+                status.classList.remove('animate-pulse');
+                status.innerText = "¡Dispositivo enlazado con el celular!";
+                
+                // Mostrar en la pantalla el dispositivo real encontrado
+                addDeviceToUI(bluetoothDevice.name || 'Huerta Microbit', true);
+                
+            } catch (error) {
+                console.warn("Error en Bluetooth Real:", error);
+                status.classList.remove('animate-pulse');
+                
+                // 4. MANEJO DE ERRORES REALES PARA QUE SEPAS QUÉ PASA
+                if (error.name === 'SecurityError' || error.message.toLowerCase().includes('https')) {
+                    showAlert("Error de Seguridad", "Para acceder a la antena Bluetooth, esta aplicación DEBE estar alojada en internet con HTTPS (ej. subida a GitHub Pages o Netlify).\n\nNo funciona si abres el archivo localmente.");
+                    status.innerText = "Bloqueado por seguridad del navegador.";
+                } else if (error.name === 'NotFoundError') {
+                    status.innerText = "Cancelaste la búsqueda o no seleccionaste la Microbit.";
+                } else {
+                    showAlert("Fallo de Conexión", "No se pudo conectar al Bluetooth real:\n" + error.message + "\n\nPasando a modo simulación para que puedas seguir probando el diseño.");
+                    
+                    // Solo si es un error distinto a seguridad, activamos el simulador para que no se bloquee tu proyecto visualmente
+                    status.innerText = "Modo Simulación (Fallo BT Real):";
+                    addDeviceToUI('HUERTA_SIMULADA', false);
+                }
+            }
+        }
+
+        function addDeviceToUI(deviceName, isReal) {
+            const list = document.getElementById('bt-device-list');
+            const badge = isReal ? '<span class="bg-blue-100 text-blue-800 text-[10px] px-2 py-1 rounded-full font-bold ml-2 border border-blue-300">REAL</span>' : '<span class="bg-orange-100 text-orange-800 text-[10px] px-2 py-1 rounded-full font-bold ml-2 border border-orange-300">SIMULADO</span>';
+
+            const html = `
+                <div class="bg-white rounded-xl p-3 flex items-center justify-between shadow border border-gray-100 transition-transform active:scale-95">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-50 p-2 rounded-full shadow-inner">
+                            <i class="ph-fill ph-cpu text-blue-500 text-xl"></i>
+                        </div>
+                        <div class="text-left">
+                            <p class="font-bold text-gray-800 text-sm flex items-center">${deviceName} ${badge}</p>
+                            <p class="text-xs text-gray-400 font-semibold">Toca vincular para abrir el control</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="connectDevice('${deviceName}', ${isReal})" class="bg-green-500 hover:bg-green-600 active:scale-90 transition-transform text-white font-bold py-2 px-3 rounded-lg text-sm shadow cursor-pointer">
+                        Vincular
+                    </button>
+                </div>
+            `;
+            list.insertAdjacentHTML('beforeend', html);
+        }
+
+        function connectDevice(name, isReal) {
+            vibrate();
+            let mensaje = isReal ? "Conexión REAL establecida con el hardware " + name : "Conectando en modo simulación a " + name + "...";
+            
+            showAlert(isReal ? "¡Conexión Exitosa!" : "Modo Simulación", mensaje, () => {
+                isConnected = true;
+                navTo('control');
+                
+                // Si es real, aquí deberías leer los datos (characteristics.readValue()) de la Microbit.
+                // Mientras programas la microbit, dejamos la animación de números simulada para que la UI funcione visualmente.
+                startSimulatedData(); 
+            });
+        }
+
+        // --- Funciones de Modal Alerta Custom ---
+        function showAlert(title, msg, callback = null) {
+            vibrate();
+            const modal = document.getElementById('custom-alert');
+            const box = document.getElementById('custom-alert-box');
+            document.getElementById('custom-alert-title').innerText = title;
+            document.getElementById('custom-alert-msg').innerText = msg;
+            modal.classList.remove('hidden');
+            
+            void modal.offsetWidth; 
+            
+            modal.classList.remove('opacity-0');
+            box.classList.remove('scale-95');
+            box.classList.add('scale-100');
+            
+            window.alertCallback = callback;
+        }
+        
+        function closeAlert() {
+            vibrate();
+            const modal = document.getElementById('custom-alert');
+            const box = document.getElementById('custom-alert-box');
+            modal.classList.add('opacity-0');
+            box.classList.remove('scale-100');
+            box.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                if(window.alertCallback) {
+                    window.alertCallback();
+                    window.alertCallback = null;
+                }
+            }, 300); 
+        }
+
+        // Funciones de envío de comandos a Microbit
+        function sendBluetoothCommand(cmd) {
+            if(!isConnected) {
+                console.log("Simulando comando local (Sin BT): " + cmd);
+                return;
+            }
+            console.log("Transmitiendo por Bluetooth el comando: " + cmd);
+        }
+
+        function togglePump() {
+            vibrate();
+            isPumpOn = !isPumpOn;
+            const btn = document.getElementById('btn-pump-inner');
+            const status = document.getElementById('pump-status');
+            
+            if(isPumpOn) {
+                btn.classList.add('active-state');
+                status.innerText = "ENCENDIDA";
+                status.className = "mt-3 font-bold text-red-600 transition-colors duration-300"; 
+                sendBluetoothCommand("BE"); 
+            } else {
+                btn.classList.remove('active-state');
+                status.innerText = "APAGADA";
+                status.className = "mt-3 font-bold text-gray-800 transition-colors duration-300";
+                sendBluetoothCommand("BA"); 
+            }
+        }
+
+        function toggleFan() {
+            vibrate();
+            isFanOn = !isFanOn;
+            const btn = document.getElementById('btn-fan-inner');
+            const status = document.getElementById('fan-status');
+            
+            if(isFanOn) {
+                btn.classList.add('active-state');
+                status.innerText = "ENCENDIDO";
+                status.className = "mt-3 font-bold text-blue-600 transition-colors duration-300"; 
+                sendBluetoothCommand("VE"); 
+            } else {
+                btn.classList.remove('active-state');
+                status.innerText = "APAGADO";
+                status.className = "mt-3 font-bold text-gray-800 transition-colors duration-300";
+                sendBluetoothCommand("VA"); 
+            }
+        }
+
+        function updateSettings() {
+            const t = document.getElementById('temp-set').value;
+            const h = document.getElementById('hum-set').value;
+            
+            localStorage.setItem('gardenSettings', JSON.stringify({temp: t, hum: h}));
+            sendBluetoothCommand(`SET_T:${t}`);
+            sendBluetoothCommand(`SET_H:${h}`);
+        }
+
+        function loadSettings() {
+            const settingsStr = localStorage.getItem('gardenSettings');
+            if(settingsStr) {
+                const s = JSON.parse(settingsStr);
+                document.getElementById('temp-set').value = s.temp;
+                document.getElementById('hum-set').value = s.hum;
+                document.getElementById('temp-set-val').innerText = s.temp + '°C';
+                document.getElementById('hum-set-val').innerText = s.hum + '%';
+            }
+        }
+
+        function startSimulatedData() {
+            if(simulatedDataInterval) clearInterval(simulatedDataInterval);
+            
+            document.getElementById('current-temp').innerText = "28"; 
+            document.getElementById('current-hum').innerText = "50";
+
+            simulatedDataInterval = setInterval(() => {
+                let currentT = parseInt(document.getElementById('current-temp').innerText);
+                let currentH = parseInt(document.getElementById('current-hum').innerText);
+                
+                if(isFanOn) currentT -= 1; 
+                else if (currentT < 80) currentT += Math.floor(Math.random() * 2); 
+
+                if(isPumpOn) currentH += 2; 
+                else if (currentH > 30) currentH -= Math.floor(Math.random() * 2); 
+
+                document.getElementById('current-temp').innerText = currentT;
+                document.getElementById('current-hum').innerText = currentH;
+                
+            }, 3000);
+        }
+
+        function stopSimulatedData() {
+            clearInterval(simulatedDataInterval);
+            isConnected = false;
+        }
+
+    </script>
+</body>
+</html>
